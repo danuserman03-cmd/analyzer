@@ -602,10 +602,9 @@ async function sharePerm(fileId, perm) {
 // ===================== Google Таблицы =====================
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 const T = { sum: 'Сводка', cmp: 'Жалобы и ошибки', log: 'Лог сообщений', grp: 'Группы и файлы', cfg: 'Настройки' };
-const CMP_HEAD = ['Ключ', 'Месяц', 'Дата', 'Время', 'Группа', 'Категория', 'Тип', 'Отправитель', 'Текст', 'Файл / скриншот', 'Сообщение в Telegram', 'Контекст (на что отвечает)', 'Ответ поддержки', 'Статус', 'Передано (Slack / продукт)', 'Ссылка на задачу', 'Комментарий'];
+const CMP_HEAD = ['Ключ', 'Месяц', 'Дата', 'Время', 'Группа', 'Категория', 'Тип', 'Отправитель', 'Текст', 'Файл / скриншот', 'Сообщение в Telegram', 'Контекст (на что отвечает)', 'Ответ поддержки'];
 const LOG_HEAD = ['Ключ', 'Дата', 'Время', 'Группа', 'ID группы', 'ID отправителя', 'Отправитель', 'Роль', 'Тип', 'Текст', 'ID сообщения', 'Ответ на ID', 'Переслано от', 'Вложение', 'Файл', 'Сообщение в Telegram', 'Статус файла'];
 const GRP_HEAD = ['Дата выгрузки', 'Группа', 'ID группы', 'Период', 'Новых сообщений', 'Файлов загружено', 'Файлов пропущено/ошибок', 'Папка на Диске', 'Сырой JSON'];
-const STATUSES = ['Новая', 'В работе', 'Передано в продукт', 'Решено', 'Не воспроизводится'];
 const sheetRange = (tab, a) => encodeURIComponent("'" + tab + "'!" + a);
 const tx = v => (v === '' || v === null || v === undefined) ? '' : "'" + String(v).replace(/\r/g, '').slice(0, 30000);
 const qd = s => String(s).replace(/"/g, '""');
@@ -678,14 +677,13 @@ async function formatSheets(id, ids) {
   const wrap = (sid, col, strategy) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: col, endColumnIndex: col + 1 }, cell: { userEnteredFormat: { wrapStrategy: strategy, verticalAlignment: 'TOP' } }, fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)' } });
   const reqs = [];
   for (const k of ['cmp', 'log', 'grp']) { reqs.push(hdr(ids[k])); reqs.push({ setBasicFilter: { filter: { range: { sheetId: ids[k], startRowIndex: 0 } } } }); }
-  [[0, 40], [1, 70], [2, 85], [3, 70], [4, 160], [5, 230], [6, 150], [7, 140], [8, 420], [9, 150], [10, 150], [11, 300], [12, 300], [13, 130], [14, 150], [15, 150], [16, 250]].forEach(([c, p]) => reqs.push(width(ids.cmp, c, p)));
+  [[0, 40], [1, 70], [2, 85], [3, 70], [4, 160], [5, 230], [6, 150], [7, 140], [8, 420], [9, 150], [10, 150], [11, 300], [12, 300]].forEach(([c, p]) => reqs.push(width(ids.cmp, c, p)));
   reqs.push(wrap(ids.cmp, 8, 'WRAP'), wrap(ids.cmp, 11, 'WRAP'), wrap(ids.cmp, 12, 'WRAP'));
-  reqs.push({ setDataValidation: { range: { sheetId: ids.cmp, startRowIndex: 1, startColumnIndex: 13, endColumnIndex: 14 }, rule: { condition: { type: 'ONE_OF_LIST', values: STATUSES.map(s => ({ userEnteredValue: s })) }, showCustomUi: true, strict: false } } });
   [[0, 40], [1, 85], [2, 70], [3, 160], [4, 120], [5, 110], [6, 140], [7, 90], [8, 90], [9, 420], [10, 90], [11, 90], [12, 140], [13, 110], [14, 200], [15, 150], [16, 150]].forEach(([c, p]) => reqs.push(width(ids.log, c, p)));
   reqs.push(wrap(ids.log, 9, 'CLIP'));
   [[0, 110], [1, 220], [2, 130], [3, 170], [4, 110], [5, 120], [6, 140], [7, 170], [8, 170]].forEach(([c, p]) => reqs.push(width(ids.grp, c, p)));
-  reqs.push(width(ids.sum, 0, 330), width(ids.sum, 1, 190), { updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 2, endIndex: 6 }, properties: { pixelSize: 95 }, fields: 'pixelSize' } }, width(ids.sum, 6, 150));
-  reqs.push({ updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 7, endIndex: 30 }, properties: { pixelSize: 80 }, fields: 'pixelSize' } });
+  reqs.push(width(ids.sum, 0, 330), width(ids.sum, 1, 190), { updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 2, endIndex: 5 }, properties: { pixelSize: 95 }, fields: 'pixelSize' } }, width(ids.sum, 5, 150));
+  reqs.push({ updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 6, endIndex: 30 }, properties: { pixelSize: 80 }, fields: 'pixelSize' } });
   await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: reqs }) });
 }
 async function prepareArchive() {
@@ -868,7 +866,7 @@ $('#run').onclick = async () => {
         const c = classify(r.text, r.hasMedia); if (!c) continue;
         if (c.type === 'Запрос' && !inclReq) continue;
         const par = r.reply ? byId.get(r.reply) : null, rep = firstReply.get(r.id);
-        cmpVals.push([tx(r.key), tx(monthLabel(r.day)), tx(r.day), tx(r.time), tx(r.gTitle), c.cat, c.type, tx(r.name), tx(r.text), r.file.url ? hl(r.file.url, r.file.name || 'файл') : '', r.link ? hl(r.link, 'открыть') : '', par ? tx(par.name + ': ' + par.text.slice(0, 400)) : '', rep ? tx(rep.name + ': ' + rep.text.slice(0, 400)) : '', 'Новая', '', '', '']);
+        cmpVals.push([tx(r.key), tx(monthLabel(r.day)), tx(r.day), tx(r.time), tx(r.gTitle), c.cat, c.type, tx(r.name), tx(r.text), r.file.url ? hl(r.file.url, r.file.name || 'файл') : '', r.link ? hl(r.link, 'открыть') : '', par ? tx(par.name + ': ' + par.text.slice(0, 400)) : '', rep ? tx(rep.name + ': ' + rep.text.slice(0, 400)) : '']);
       }
       let rawUrl = '';
       if (CTX.RAW && raw.length && folder) { const f = await uploadBlob('raw_' + runStamp + '.jsonl', new Blob([raw.join('\n') + '\n'], { type: 'application/x-ndjson' }), folder.id, 'application/x-ndjson'); rawUrl = f.webViewLink; }
@@ -898,7 +896,8 @@ $('#run').onclick = async () => {
 async function finalizeSheets(dFrom, dTo, minDay, maxDay) {
   const id = CTX.sheetId;
   const sortReq = sid => ({ sortRange: { range: { sheetId: sid, startRowIndex: 1 }, sortSpecs: sid === CTX.ids.cmp ? [{ dimensionIndex: 2, sortOrder: 'ASCENDING' }, { dimensionIndex: 3, sortOrder: 'ASCENDING' }] : [{ dimensionIndex: 1, sortOrder: 'ASCENDING' }, { dimensionIndex: 2, sortOrder: 'ASCENDING' }] } });
-  await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: [sortReq(CTX.ids.log), sortReq(CTX.ids.cmp)] }) });
+  const plain = sid => ({ repeatCell: { range: { sheetId: sid, startRowIndex: 1 }, cell: { userEnteredFormat: { backgroundColor: { red: 1, green: 1, blue: 1 }, textFormat: { bold: false, foregroundColor: { red: 0, green: 0, blue: 0 } } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } });
+  await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: [plain(CTX.ids.log), plain(CTX.ids.cmp), plain(CTX.ids.grp), sortReq(CTX.ids.log), sortReq(CTX.ids.cmp)] }) });
   // диапазон месяцев сводки: от самого раннего к самому позднему
   let from = minDay || dFrom, to = maxDay || dTo;
   if (CTX.monthFrom && CTX.monthFrom < from) from = CTX.monthFrom; if (CTX.monthTo && CTX.monthTo > to) to = CTX.monthTo;
@@ -912,25 +911,25 @@ async function finalizeSheets(dFrom, dTo, minDay, maxDay) {
   vals.push(['Сводка по жалобам и обращениям из Telegram-групп']);
   vals.push(['Считается автоматически по листу «Жалобы и ошибки». Категории присвоены по ключевым словам — это оценка; уточняйте вручную в колонке «Категория» листа.']);
   vals.push([]);
-  const head = ['Категория', 'Тип', 'Всего', 'Не решено', 'Доля', 'Место', 'Частота', ...months];
+  const head = ['Категория', 'Тип', 'Всего', 'Доля', 'Место', 'Частота', ...months];
   vals.push(head);
   rowsDef.forEach(([name, type], i) => {
     const r = first + i;
-    const row = [name, type, '=COUNTIF(' + C + '$F:$F,$A' + r + ')', '=COUNTIFS(' + C + '$F:$F,$A' + r + ',' + C + '$N:$N,"<>Решено")', '=IFERROR(C' + r + '/C$' + totalRow + ',0)', '=RANK(C' + r + ',C$' + first + ':C$' + (totalRow - 1) + ')', '=SPARKLINE(C' + r + ',{"charttype","bar";"max",MAX(C$' + first + ':C$' + (totalRow - 1) + ')})'];
-    months.forEach((_, k) => row.push('=COUNTIFS(' + C + '$F:$F,$A' + r + ',' + C + '$B:$B,' + colN(8 + k) + '$4)'));
+    const row = [name, type, '=COUNTIF(' + C + '$F:$F,$A' + r + ')', '=IFERROR(C' + r + '/C$' + totalRow + ',0)', '=RANK(C' + r + ',C$' + first + ':C$' + (totalRow - 1) + ')', '=SPARKLINE(C' + r + ',{"charttype","bar";"max",MAX(C$' + first + ':C$' + (totalRow - 1) + ')})'];
+    months.forEach((_, k) => row.push('=COUNTIFS(' + C + '$F:$F,$A' + r + ',' + C + '$B:$B,' + colN(7 + k) + '$4)'));
     vals.push(row);
   });
-  const tot = ['Итого', '', '=SUM(C' + first + ':C' + (totalRow - 1) + ')', '=SUM(D' + first + ':D' + (totalRow - 1) + ')', '=SUM(E' + first + ':E' + (totalRow - 1) + ')', '', ''];
-  months.forEach((_, k) => tot.push('=SUM(' + colN(8 + k) + first + ':' + colN(8 + k) + (totalRow - 1) + ')'));
+  const tot = ['Итого', '', '=SUM(C' + first + ':C' + (totalRow - 1) + ')', '=SUM(D' + first + ':D' + (totalRow - 1) + ')', '', ''];
+  months.forEach((_, k) => tot.push('=SUM(' + colN(7 + k) + first + ':' + colN(7 + k) + (totalRow - 1) + ')'));
   vals.push(tot);
   // заголовки месяцев — текст (без апострофа в формуле COUNTIFS они должны совпадать с ячейками листа жалоб, где тоже текст)
-  await sheetPut(id, T.sum, 'A1', vals.map((r, i) => i === 3 ? r.map((c, k) => k >= 7 ? "'" + c : c) : r));
+  await sheetPut(id, T.sum, 'A1', vals.map((r, i) => i === 3 ? r.map((c, k) => k >= 6 ? "'" + c : c) : r));
   await sheetPut(id, T.cfg, 'A4:B5', [['monthFrom', from.slice(0, 10)], ['monthTo', to.slice(0, 10)]]);
   await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: [
     { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 3, endRowIndex: 4 }, cell: { userEnteredFormat: { backgroundColor: { red: .19, green: .33, blue: .59 }, textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } },
     { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: totalRow - 1, endRowIndex: totalRow }, cell: { userEnteredFormat: { backgroundColor: { red: .85, green: .88, blue: .95 }, textFormat: { bold: true } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } },
     { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 14 } } }, fields: 'userEnteredFormat.textFormat' } },
-    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 4, endRowIndex: totalRow, startColumnIndex: 4, endColumnIndex: 5 }, cell: { userEnteredFormat: { numberFormat: { type: 'PERCENT', pattern: '0.0%' } } }, fields: 'userEnteredFormat.numberFormat' } }
+    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 4, endRowIndex: totalRow, startColumnIndex: 3, endColumnIndex: 4 }, cell: { userEnteredFormat: { numberFormat: { type: 'PERCENT', pattern: '0.0%' } } }, fields: 'userEnteredFormat.numberFormat' } }
   ] }) });
 }
 

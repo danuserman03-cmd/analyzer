@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Журнал жалоб из Telegram → Google Таблицы</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="./gramjs.js"></script>
+<style>
+:root{--bg:#eaf0f5;--panel:#fff;--ink:#14212b;--mute:#62758a;--line:#dbe4ec;--soft:#f4f8fb;--accent:#1f7a9c;--accent2:#2fb0c9;--accent-ink:#fff;--warn:#b4491f;--ok:#1b9e63;--code:#0f1a21;--code-ink:#cfe3ee;--shadow:0 1px 2px rgba(16,40,60,.06),0 10px 28px rgba(16,40,60,.07)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1218;--panel:#151f27;--ink:#e6eef3;--mute:#8da2b1;--line:#263642;--soft:#0f1820;--accent:#4fb7d6;--accent2:#7fd6e8;--accent-ink:#06131a;--warn:#e8a07f;--ok:#4cc58a;--code:#080e13;--code-ink:#b9d3e0;--shadow:0 1px 2px rgba(0,0,0,.4),0 10px 28px rgba(0,0,0,.35)}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg) radial-gradient(900px 340px at 50% -80px,rgba(47,176,201,.22),transparent 70%) no-repeat}
+main{max-width:780px;margin:0 auto;padding:36px 16px 72px}
+.hero{display:flex;gap:16px;align-items:center;margin-bottom:26px}
+.logo{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(31,122,156,.35)}
+h1{font-size:1.55rem;line-height:1.2;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--mute);margin:0;font-size:.95rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:var(--shadow)}
+section[hidden]{display:none}
+section.compact{padding:12px 16px}
+h2{font-size:1.05rem;margin:0 0 14px;display:flex;gap:12px;align-items:center}
+h2[hidden]{display:none}
+h2 b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:.85rem;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}
+label{display:block;font-size:.85rem;font-weight:600;color:var(--mute);margin:14px 0 5px}
+input[type=text],input[type=password],input[type=date],input[type=file],input[type=number],input[type=time]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;transition:border-color .15s,box-shadow .15s}
+input:hover{border-color:var(--accent)}
+input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,176,201,.25)}
+input[type=file]{padding:8px;cursor:pointer}
+input[type=file]::file-selector-button{margin-right:12px;padding:6px 12px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:.85rem;cursor:pointer}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{font:inherit;font-weight:600;padding:10px 20px;border-radius:10px;border:1px solid transparent;background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);cursor:pointer;margin-top:16px;box-shadow:0 4px 12px rgba(31,122,156,.28);transition:transform .12s,box-shadow .12s,filter .12s}
+button:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.06);box-shadow:0 6px 16px rgba(31,122,156,.35)}
+button:active:not(:disabled){transform:none}
+button.ghost{background:transparent;color:var(--accent);border-color:var(--line);box-shadow:none}
+button.ghost:hover:not(:disabled){border-color:var(--accent);background:var(--soft);box-shadow:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+.check{display:flex;gap:10px;align-items:center;margin:14px 0 0;color:var(--ink);font-weight:400;font-size:.95rem}
+.hint{font-size:.83rem;color:var(--mute);margin:6px 0 0}
+.warn{color:var(--warn)}
+#ask{margin-top:16px;padding:14px;border:1px dashed var(--accent);border-radius:12px;background:var(--soft)}
+#loginForm[hidden],#authBar[hidden]{display:none}
+#authBar{display:flex;align-items:center;gap:12px}
+.avatar{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--ok),var(--accent2))}
+.who{flex:1;min-width:0;line-height:1.3}
+#authName{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#authBar button{margin:0;padding:6px 14px;font-size:.85rem}
+#groups{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:10px;background:var(--soft)}
+#groups label{display:flex;gap:12px;align-items:center;margin:0;padding:8px 12px;color:var(--ink);font-weight:400;border-bottom:1px solid var(--line);font-size:.95rem;cursor:pointer;transition:background .12s}
+#groups label:hover{background:rgba(47,176,201,.1)}
+#groups label:last-child{border-bottom:0}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tools input{margin:0}
+.tools button{margin-top:0;padding:6px 12px;font-size:.85rem}
+#log{background:var(--code);color:var(--code-ink);font:12.5px/1.55 ui-monospace,Consolas,monospace;padding:14px;border-radius:12px;height:210px;overflow:auto;white-space:pre-wrap;margin-top:18px;box-shadow:var(--shadow)}
+#status{margin-top:12px;color:var(--mute);font-size:.9rem;min-height:1.4em}
+#logDl{margin-top:10px;padding:6px 12px;font-size:.85rem}
+#run{margin-right:8px}
+
+#progressWrap{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+#progressWrap[hidden]{display:none}
+.pHead{display:flex;justify-content:space-between;font-size:.85rem;color:var(--mute);margin-bottom:6px;gap:10px}
+#progressStage{font-weight:600;color:var(--ink)}
+#progressPct{font-weight:700;color:var(--accent)}
+.pBar{height:18px;background:var(--panel);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+#progressFill{height:100%;width:0;background:repeating-linear-gradient(45deg,var(--accent) 0 12px,var(--accent2) 12px 24px);transition:width .25s;position:relative;border-radius:999px}
+#progressFill::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);background-size:200% 100%;animation:shine 1.4s linear infinite}
+@keyframes shine{from{background-position:200% 0}to{background-position:-200% 0}}
+#progressText{font-size:.82rem;color:var(--mute);margin-top:6px;min-height:1.2em}
+
+#folders{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pill{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 12px;font-size:.85rem;font-weight:500;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);cursor:pointer;box-shadow:none}
+.pill:hover:not(:disabled){transform:none;box-shadow:none;border-color:var(--accent)}
+.pill.partial{border-color:var(--accent);background:rgba(47,176,201,.16)}
+.pill.all{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:var(--accent-ink)}
+.pill .x{margin-left:4px;font-weight:700;opacity:.8}
+#manualFolders{margin-top:14px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px}
+#manualFolders summary{cursor:pointer;color:var(--mute);font-size:.9rem}
+#timeBlock[hidden]{display:none}
+#timeBlock{margin-top:4px;padding:2px 14px 12px;border-left:3px solid var(--accent2);background:var(--soft);border-radius:0 12px 12px 0}
+
+.mini{font-size:.8rem;color:var(--mute)}
+.linkrow a{color:var(--accent);font-weight:600}
+textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:inherit;font-size:.9rem;min-height:70px}
+code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:.85em}
+#gBox,#reauthBox{margin-top:12px}
+#reauthBox{padding:12px;border:1px dashed var(--warn);border-radius:12px}
+#reauthBox[hidden],#links[hidden]{display:none}
+#links{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<div class="hero">
+  <div class="logo">📋</div>
+  <div>
+    <h1>Журнал жалоб из Telegram → Google Таблицы + Диск</h1>
+    <p class="lead">Сообщения групп, жалобы и ошибки по категориям, фото и файлы — всё в облаке по ссылкам.</p>
+  </div>
+</div>
+
+<section id="s0">
+  <h2><b>1</b> Вход в Google (новый аккаунт)</h2>
+  <label for="clientId">OAuth Client ID (из Google Cloud Console)</label>
+  <input id="clientId" type="text" autocomplete="off" placeholder="1234567890-abc...apps.googleusercontent.com">
+  <p class="hint">Как получить Client ID — в файле <code>README.md</code> (5 минут, один раз). Страница должна быть открыта по адресу GitHub Pages (<code>https://имя.github.io/репозиторий/</code>) или <code>http://localhost:8080</code>, не двойным кликом по файлу.</p>
+  <button id="gLogin" type="button">Войти в Google</button>
+  <div id="gBox" hidden>
+    <div class="hint" id="gInfo"></div>
+    <label for="sheetUrl">Продолжить в существующей таблице (ссылка, необязательно)</label>
+    <input id="sheetUrl" type="text" autocomplete="off" placeholder="пусто = создать новую таблицу и папку на Диске">
+    <label for="archName">Название архива (таблица и папка на Диске)</label>
+    <input id="archName" type="text" autocomplete="off" value="Uzum Nasiya — жалобы из Telegram">
+    <label for="shareEmails">Дать доступ коллегам (email через запятую)</label>
+    <input id="shareEmails" type="text" autocomplete="off" placeholder="bogdan@..., colleague@...">
+    <label class="check"><input id="shareLink" type="checkbox"> Открыть по ссылке всем, у кого она есть (в файлах могут быть паспорта клиентов — включайте осознанно)</label>
+    <div id="links" hidden></div>
+  </div>
+  <div id="reauthBox" hidden>
+    <b>Нужно обновить доступ Google</b>
+    <p class="hint">Время доступа истекло, браузер не дал обновить его тихо. Нажмите кнопку — выгрузка продолжится с того же места.</p>
+    <button id="reauth" type="button">Продолжить</button>
+  </div>
+</section>
+
+<section id="s1">
+  <h2 id="s1h"><b>2</b> Вход в Telegram</h2>
+  <div id="loginForm">
+    <div class="row">
+      <div><label for="apiId">API ID</label><input id="apiId" type="text" inputmode="numeric" autocomplete="off"></div>
+      <div><label for="apiHash">API Hash</label><input id="apiHash" type="password" autocomplete="off"></div>
+    </div>
+    <p class="hint">Получить на my.telegram.org → API development tools.</p>
+    <label class="check"><input id="remember" type="checkbox"> Запомнить вход на этом компьютере</label>
+    <p class="hint warn">Сохранённая сессия даёт полный доступ к аккаунту. Включайте только на личном устройстве.</p>
+    <button id="connect">Войти</button>
+    <div id="ask" hidden>
+      <label id="askLabel" for="askInput"></label>
+      <input id="askInput" type="text" autocomplete="off">
+      <button id="askOk">Продолжить</button>
+    </div>
+  </div>
+  <div id="authBar" hidden>
+    <div class="avatar" id="authAvatar">✓</div>
+    <div class="who"><div id="authName"></div><div class="hint" style="margin:0">Вход выполнен</div></div>
+    <button class="ghost" id="logout">Выйти</button>
+  </div>
+</section>
+
+<section id="s2" hidden>
+  <h2><b>3</b> Период и настройки</h2>
+  <div class="row">
+    <div><label for="dFrom">Начало периода</label><input id="dFrom" type="date"></div>
+    <div><label for="dTo">Конец периода</label><input id="dTo" type="date"></div>
+  </div>
+  <p class="hint">Для истории возьмите с начала года. Повторный запуск не дублирует уже записанные сообщения и файлы.</p>
+  <label for="supportNames">Сотрудники поддержки (имена как в Telegram или ID, через запятую)</label>
+  <textarea id="supportNames">Сарвар, Гули, Дурдона, Дониер, Mohinur Uzum, Baxtigul, Muslima, Ziyodxoja uzum, Gozal Uzum, Sherzod, Davronbek Usmanjanov, Muhammaddiyor, Акмал, Samandar Uzum, Эльзана</textarea>
+  <p class="hint">Список составлен по переписке — проверьте. Сообщения этих людей считаются ответами, жалобы ищутся у остальных. Пусто — жалобы ищутся у всех.</p>
+  <label class="check"><input id="inclReq" type="checkbox" checked> В «Жалобы и ошибки» включать и обычные запросы (limit bormi, статус договора, долг)</label>
+  <label class="check"><input id="skipService" type="checkbox" checked> Пропускать служебные сообщения (вступления, закрепы)</label>
+  <div id="fullBlock" style="margin-top:16px;padding:14px;border:1px dashed var(--accent);border-radius:12px;background:var(--soft)">
+    <b>📦 Файлы и сырые данные</b>
+    <label class="check"><input id="dlMedia" type="checkbox" checked> Загружать вложения (фото, видео, голосовые, документы) на Google Диск</label>
+    <label class="check"><input id="saveRaw" type="checkbox" checked> Сохранять полный JSON каждого сообщения на Диск</label>
+    <label class="check"><input id="skipStickers" type="checkbox" checked> Не загружать стикеры и GIF</label>
+    <label for="maxMb">Не загружать файлы тяжелее, МБ</label>
+    <input id="maxMb" type="number" min="1" max="2000" value="100" style="max-width:160px">
+    <p class="hint">Файл целиком проходит через память браузера, поэтому лимит по умолчанию 100 МБ. Чаты с запретом сохранения контента пропускаются. Свободное место на Диске проверяется во время работы.</p>
+  </div>
+</section>
+
+<section id="s3" hidden>
+  <h2><b>4</b> Группы и выгрузка</h2>
+  <div id="folders"></div>
+  <div class="tools">
+    <input id="gFilter" type="text" placeholder="Поиск по названию" style="max-width:260px">
+    <button class="ghost" id="gAll">Выбрать все</button>
+    <button class="ghost" id="gNone">Снять все</button>
+    <span id="gCount" class="hint"></span>
+  </div>
+  <div id="groups"></div>
+  <details id="manualFolders">
+    <summary>🔧 Ручные папки</summary>
+    <label for="mfName">Название папки</label>
+    <input id="mfName" type="text" autocomplete="off" placeholder="Например: Менеджеры">
+    <button class="ghost" id="mfSave">Сохранить выбранные группы</button>
+    <p class="hint">Папка запомнит группы, отмеченные сейчас. Удалить — крестик на кнопке-пилюле.</p>
+  </details>
+  <button id="run">Выгрузить в Google Таблицу</button>
+  <button id="stop" class="ghost" hidden>Остановить и сохранить</button>
+  <div id="progressWrap" hidden>
+    <div class="pHead"><span id="progressStage"></span><span id="progressPct">0%</span></div>
+    <div class="pBar"><div id="progressFill"></div></div>
+    <div id="progressText"></div>
+  </div>
+  <div id="status"></div>
+</section>
+<div id="log" aria-live="polite">Журнал: здесь появятся сообщения и ошибки.
+</div>
+<button class="ghost" id="logDl">💾 Скачать лог (.txt)</button>
+</main>
+<script>
+window.addEventListener('error', e => log('Ошибка скрипта: ' + e.message));
+window.addEventListener('unhandledrejection', e => log('Ошибка: ' + ((e.reason && e.reason.message) || e.reason)));
+const TZ = 5 * 3600; // Ташкент, UTC+5
+const $ = s => document.querySelector(s);
+const log = t => { const l = $('#log'); l.textContent += t + '\n'; l.scrollTop = l.scrollHeight; };
+const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+
+let client = null, employees = {}, empOrder = [], groups = [], folders = [], stopFlag = false;
+
+// ---------- прогресс-бар ----------
+function setProgress(pct, stage, text) {
+  $('#progressWrap').hidden = false;
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  $('#progressFill').style.width = pct + '%';
+  $('#progressPct').textContent = pct + '%';
+  if (stage !== undefined) $('#progressStage').textContent = stage;
+  if (text !== undefined) $('#progressText').textContent = text;
+}
+function resetProgress() {
+  $('#progressWrap').hidden = true;
+  $('#progressFill').style.width = '0';
+  $('#progressPct').textContent = '0%';
+  $('#progressStage').textContent = '';
+  $('#progressText').textContent = '';
+}
+
+// ---------- скачать лог ----------
+$('#logDl').onclick = () => {
+  const blob = new Blob([$('#log').textContent], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'telegram_export_log_' + new Date().toISOString().slice(0, 10) + '.txt';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
+
+// ---------- вспомогательное окно ввода ----------
+function ask(label, secret) {
+  return new Promise(resolve => {
+    showLogin(true);
+    $('#ask').hidden = false;
+    $('#askLabel').textContent = label;
+    const inp = $('#askInput');
+    inp.type = secret ? 'password' : 'text';
+    inp.value = '';
+    inp.focus();
+    const done = () => { $('#ask').hidden = true; $('#askOk').onclick = null; inp.onkeydown = null; resolve(inp.value.trim()); };
+    $('#askOk').onclick = done;
+    inp.onkeydown = e => { if (e.key === 'Enter') done(); };
+  });
+}
+
+// ---------- вход ----------
+$('#apiId').value = lsGet('tg_api_id');
+$('#apiHash').value = lsGet('tg_api_hash');
+if (lsGet('tg_session')) { $('#remember').checked = true; $('#connect').textContent = 'Войти по сохранённой сессии'; }
+
+function showLogin(v) {
+  $('#loginForm').hidden = !v;
+  $('#s1h').hidden = !v;
+  $('#authBar').hidden = v;
+  $('#s1').classList.toggle('compact', !v);
+}
+
+async function doConnect(auto) {
+  const apiId = parseInt($('#apiId').value, 10), apiHash = $('#apiHash').value.trim();
+  if (!apiId || !apiHash) { if (!auto) alert('Введите API ID и API Hash'); return; }
+  $('#connect').disabled = true;
+  if (auto) {
+    showLogin(false);
+    $('#authAvatar').textContent = '…';
+    $('#authName').textContent = 'Подключаюсь по сохранённой сессии…';
+  }
+  try {
+    $('#connect').textContent = 'Подключение…';
+
+    if (!window.telegram) {
+        throw new Error('Библиотека telegram.js не загружена. Убедитесь, что файл лежит рядом с index.html.');
+    }
+    const { TelegramClient, sessions } = window.telegram;
+
+    const session = new sessions.StringSession(lsGet('tg_session'));
+
+    // Принудительно указываем DC2 для предотвращения ошибки Auth key unset
+    session.setDC(2, 'venus.web.telegram.org', 443);
+
+    client = new TelegramClient(session, apiId, apiHash, { connectionRetries: 5, floodSleepThreshold: 120 });
+
+    let phoneCodeCallbackUsed = false;
+    await client.start({
+      phoneNumber: () => ask('Номер телефона в формате +998901234567'),
+      phoneCode: async () => {
+          if (phoneCodeCallbackUsed) {
+              throw new Error('Повторный запрос кода. Возможно, введён неверный код. Пожалуйста, перезагрузите страницу и попробуйте снова.');
+          }
+          phoneCodeCallbackUsed = true;
+          return ask('Код из Telegram');
+      },
+      password: () => ask('Пароль двухэтапной проверки', true),
+      onError: e => {
+          log('Ошибка входа: ' + (e.message || e));
+          return false;
+      }
+    });
+
+    if ($('#remember').checked) {
+      lsSet('tg_api_id', apiId); lsSet('tg_api_hash', apiHash); lsSet('tg_session', client.session.save());
+    } else { lsDel('tg_session'); }
+    const me = await client.getMe();
+    const fullName = ((me.firstName || '') + (me.lastName ? ' ' + me.lastName : '')).trim() || 'Аккаунт';
+    log('Авторизован: ' + (me.firstName || '') + (me.username ? ' (@' + me.username + ')' : ''));
+    $('#authAvatar').textContent = fullName.charAt(0).toUpperCase();
+    $('#authName').textContent = fullName + (me.username ? ' · @' + me.username : '');
+    showLogin(false);
+    $('#s2').hidden = false; $('#s3').hidden = false;
+    await loadGroups();
+  } catch (e) {
+    log('Не удалось подключиться: ' + (e.message || e));
+    showLogin(true);
+    $('#connect').disabled = false; $('#connect').textContent = 'Войти';
+  }
+}
+$('#connect').onclick = () => doConnect(false);
+$('#logout').onclick = async () => {
+  try { if (client) await client.disconnect(); } catch (e) {}
+  lsDel('tg_session');
+  location.reload();
+};
+
+// ---------- список групп ----------
+async function loadGroups() {
+  log('Загрузка списка групп…');
+  const dialogs = await client.getDialogs({ limit: 1000 });
+  groups = dialogs.filter(d => d.isGroup).map(d => ({ id: String(d.id), title: d.title || '(без названия)', entity: d.entity, on: true }));
+  log('Найдено групп: ' + groups.length);
+  await loadTelegramFolders();
+  renderGroups();
+}
+
+// ---------- папки Telegram ----------
+const idStr = v => (v === undefined || v === null) ? '' : String(v);
+function peerKey(p) {
+  if (!p) return '';
+  if (p.channelId !== undefined) return 'channel:' + idStr(p.channelId);
+  if (p.chatId !== undefined) return 'chat:' + idStr(p.chatId);
+  return '';
+}
+function dialogKey(g) {
+  const e = g.entity;
+  if (!e) return '';
+  if (e.className === 'Channel') return 'channel:' + idStr(e.id);
+  if (e.className === 'Chat') return 'chat:' + idStr(e.id);
+  return '';
+}
+async function loadTelegramFolders() {
+  folders = [];
+  const Api = window.telegram && window.telegram.Api;
+  if (!Api || !Api.messages || !Api.messages.GetDialogFilters) {
+    log('API папок недоступен (старая сборка GramJS) — используйте ручные папки.');
+    return;
+  }
+  try {
+    const res = await client.invoke(new Api.messages.GetDialogFilters({}));
+    const list = Array.isArray(res) ? res : (res.filters || []);
+    log('Получено фильтров Telegram: ' + list.length);
+    for (const f of list) {
+      if (!f || f.className === 'DialogFilterDefault') continue;
+      let title = f.title;
+      if (title && typeof title === 'object') title = title.text;
+      if (!title) continue;
+      const peers = new Set(), excludes = new Set();
+      (f.includePeers || []).forEach(p => { const k = peerKey(p); if (k) peers.add(k); });
+      (f.excludePeers || []).forEach(p => { const k = peerKey(p); if (k) excludes.add(k); });
+      const ids = [];
+      for (const g of groups) {
+        const k = dialogKey(g);
+        if (!k || excludes.has(k)) continue;
+        if (peers.has(k) || f.groups) ids.push(g.id);
+      }
+      if (ids.length) folders.push({ id: 'tg' + f.id, title: String(title), groupIds: ids, manual: false });
+    }
+    log('Telegram-папок с группами: ' + folders.length);
+  } catch (e) {
+    log('Не удалось получить папки Telegram: ' + (e.message || e));
+  }
+}
+function loadManualFolders() {
+  try { const a = JSON.parse(lsGet('manual_folders') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function renderFolders() {
+  const box = $('#folders'); box.innerHTML = '';
+  const all = [...folders, ...loadManualFolders().map(f => ({ id: f.id, title: f.title, groupIds: f.groupIds || [], manual: true }))];
+  for (const f of all) {
+    const ids = f.groupIds.filter(id => groups.some(g => g.id === id));
+    const on = ids.filter(id => groups.find(g => g.id === id).on).length;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pill' + (ids.length && on === ids.length ? ' all' : on ? ' partial' : '');
+    b.textContent = (f.manual ? '🔧 ' : '📁 ') + f.title + ' (' + ids.length + ')';
+    b.onclick = () => {
+      const target = !(ids.length && on === ids.length);
+      groups.forEach(g => { if (ids.includes(g.id)) g.on = target; });
+      renderGroups();
+    };
+    if (f.manual) {
+      const x = document.createElement('span');
+      x.className = 'x'; x.textContent = '×'; x.title = 'Удалить папку';
+      x.onclick = ev => {
+        ev.stopPropagation();
+        lsSet('manual_folders', JSON.stringify(loadManualFolders().filter(m => m.id !== f.id)));
+        renderFolders();
+      };
+      b.append(x);
+    }
+    box.append(b);
+  }
+}
+$('#mfSave').onclick = () => {
+  const title = $('#mfName').value.trim();
+  const ids = groups.filter(g => g.on).map(g => g.id);
+  if (!title) { alert('Введите название папки'); return; }
+  if (!ids.length) { alert('Отметьте хотя бы одну группу'); return; }
+  const list = loadManualFolders();
+  list.push({ id: 'm' + Date.now(), title, groupIds: ids });
+  lsSet('manual_folders', JSON.stringify(list));
+  $('#mfName').value = '';
+  log('Ручная папка «' + title + '» сохранена: групп ' + ids.length);
+  renderFolders();
+};
+
+function renderGroups() {
+  const q = $('#gFilter').value.toLowerCase();
+  const box = $('#groups'); box.innerHTML = '';
+  groups.forEach((g, i) => {
+    if (q && !g.title.toLowerCase().includes(q)) return;
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = g.on;
+    c.onchange = () => { g.on = c.checked; count(); };
+    l.append(c, document.createTextNode(g.title));
+    box.append(l);
+  });
+  count();
+}
+const count = () => { $('#gCount').textContent = 'Выбрано: ' + groups.filter(g => g.on).length + ' из ' + groups.length; renderFolders(); };
+$('#gFilter').oninput = renderGroups;
+$('#gAll').onclick = () => { const q = $('#gFilter').value.toLowerCase(); groups.forEach(g => { if (!q || g.title.toLowerCase().includes(q)) g.on = true; }); renderGroups(); };
+$('#gNone').onclick = () => { const q = $('#gFilter').value.toLowerCase(); groups.forEach(g => { if (!q || g.title.toLowerCase().includes(q)) g.on = false; }); renderGroups(); };
+
+
+// ===================== настройки =====================
+const TZ_ = 5 * 3600;
+const iso = d => d.toISOString().slice(0, 10);
+$('#dTo').value = iso(new Date());
+$('#dFrom').value = (new Date().getFullYear()) + '-01-01';
+$('#clientId').value = lsGet('g_client_id');
+$('#sheetUrl').value = lsGet('g_sheet_url');
+const SETTINGS = [['dFrom','tg_s_dFrom'],['dTo','tg_s_dTo'],['supportNames','tg_s_support'],['inclReq','tg_s_req'],['skipService','tg_s_skip'],
+  ['dlMedia','tg_s_dl'],['saveRaw','tg_s_raw'],['skipStickers','tg_s_stk'],['maxMb','tg_s_maxmb'],['archName','tg_s_arch'],['shareEmails','tg_s_mails'],['shareLink','tg_s_slink']];
+function loadSettings() { for (const [id, key] of SETTINGS) { const v = lsGet(key); if (v === '') continue; const el = $('#' + id); if (el.type === 'checkbox') el.checked = v === '1'; else el.value = v; } }
+function saveSettings() { for (const [id, key] of SETTINGS) { const el = $('#' + id); lsSet(key, el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value); } }
+loadSettings();
+for (const [id] of SETTINGS) $('#' + id).addEventListener('change', saveSettings);
+$('#sheetUrl').addEventListener('change', () => lsSet('g_sheet_url', $('#sheetUrl').value.trim()));
+
+// ===================== Google: авторизация =====================
+const GSCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets';
+let gClient = null, gTok = null, gExp = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function gRequest(prompt) {
+  return new Promise((resolve, reject) => {
+    gClient.callback = r => { if (r.error) reject(new Error(r.error_description || r.error)); else { gTok = r.access_token; gExp = Date.now() + (Number(r.expires_in || 3600) - 180) * 1000; resolve(); } };
+    gClient.error_callback = e => reject(new Error((e && (e.type || e.message)) || 'окно авторизации закрыто'));
+    gClient.requestAccessToken({ prompt });
+  });
+}
+let reauthWaiter = null;
+async function gToken() {
+  if (gTok && Date.now() < gExp) return gTok;
+  try { await Promise.race([gRequest(''), sleep(20000).then(() => { throw new Error('timeout'); })]); return gTok; } catch (e) {}
+  if (!reauthWaiter) {
+    reauthWaiter = new Promise(resolve => {
+      $('#reauthBox').hidden = false;
+      $('#reauth').onclick = async () => {
+        try { await gRequest(''); $('#reauthBox').hidden = true; reauthWaiter = null; resolve(); }
+        catch (e) { log('Не удалось обновить доступ Google: ' + (e.message || e)); }
+      };
+    });
+  }
+  await reauthWaiter;
+  return gTok;
+}
+async function gfetch(url, opts = {}, tries = 6) {
+  let delay = 1500;
+  for (let a = 0; a < tries; a++) {
+    const tok = await gToken();
+    let res;
+    try { res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + tok } }); }
+    catch (e) { await sleep(delay); delay = Math.min(delay * 2, 30000); continue; }
+    if (res.status === 401) { gExp = 0; continue; }
+    if (res.status === 429 || res.status >= 500) { await sleep(delay); delay = Math.min(delay * 2, 30000); continue; }
+    return res;
+  }
+  throw new Error('Google API не отвечает: ' + url.slice(0, 90));
+}
+async function gjson(url, opts) {
+  const r = await gfetch(url, opts); const t = await r.text();
+  if (!r.ok) throw new Error('Google ' + r.status + ': ' + t.slice(0, 400));
+  return t ? JSON.parse(t) : {};
+}
+const JSONH = { 'Content-Type': 'application/json' };
+const fmtBytes = n => n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' ГБ' : Math.round(n / 1048576) + ' МБ';
+let quotaLeft = Infinity;
+async function refreshQuota() {
+  const a = await gjson('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName),storageQuota(limit,usage)');
+  const q = a.storageQuota || {};
+  quotaLeft = q.limit ? Number(q.limit) - Number(q.usage || 0) : Infinity;
+  return { a, text: (a.user ? a.user.emailAddress : '') + ' · свободно на Диске: ' + (q.limit ? fmtBytes(quotaLeft) + ' из ' + fmtBytes(Number(q.limit)) : 'без ограничений') };
+}
+$('#gLogin').onclick = async () => {
+  const cid = $('#clientId').value.trim();
+  if (!cid) { alert('Введите OAuth Client ID'); return; }
+  if (location.protocol === 'file:') { alert('Откройте страницу по адресу GitHub Pages или через start.bat (http://localhost:8080). Вход в Google не работает с file://'); return; }
+  if (!window.google || !google.accounts) { alert('Скрипт Google не загрузился. Проверьте интернет и перезагрузите страницу.'); return; }
+  lsSet('g_client_id', cid);
+  gClient = google.accounts.oauth2.initTokenClient({ client_id: cid, scope: GSCOPE, callback: () => {}, error_callback: () => {} });
+  try {
+    await gRequest('select_account');
+    const q = await refreshQuota();
+    $('#gBox').hidden = false; $('#gInfo').textContent = '✓ ' + q.text;
+    $('#gLogin').textContent = 'Войти другим аккаунтом';
+    log('Google: ' + q.text);
+  } catch (e) { log('Вход в Google не удался: ' + (e.message || e)); alert('Вход в Google не удался: ' + (e.message || e)); }
+};
+
+// ===================== Google Диск =====================
+const DRIVE = 'https://www.googleapis.com/drive/v3';
+const qEsc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+async function ensureFolder(name, parentId) {
+  const q = "mimeType='application/vnd.google-apps.folder' and name='" + qEsc(name) + "' and trashed=false" + (parentId ? " and '" + parentId + "' in parents" : '');
+  const r = await gjson(DRIVE + '/files?q=' + encodeURIComponent(q) + '&fields=files(id,name,webViewLink)&pageSize=10&spaces=drive');
+  if (r.files && r.files.length) return r.files[0];
+  const body = { name, mimeType: 'application/vnd.google-apps.folder' }; if (parentId) body.parents = [parentId];
+  return gjson(DRIVE + '/files?fields=id,name,webViewLink', { method: 'POST', headers: JSONH, body: JSON.stringify(body) });
+}
+async function listFolder(folderId) {
+  const out = new Map(); let token = '';
+  do {
+    const r = await gjson(DRIVE + '/files?q=' + encodeURIComponent("'" + folderId + "' in parents and trashed=false") + '&fields=nextPageToken,files(id,name,webViewLink,size)&pageSize=1000' + (token ? '&pageToken=' + token : ''));
+    for (const f of (r.files || [])) out.set(f.name, f);
+    token = r.nextPageToken || '';
+  } while (token);
+  return out;
+}
+function xhrPut(url, blob, headers) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url);
+    for (const k in headers) x.setRequestHeader(k, headers[k]);
+    x.onload = () => resolve({ status: x.status, range: x.getResponseHeader('Range'), text: x.responseText });
+    x.onerror = () => reject(new Error('network'));
+    x.send(blob);
+  });
+}
+async function uploadBlob(name, blob, parentId, mime) {
+  const total = blob.size;
+  const init = await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,webViewLink,size', {
+    method: 'POST', headers: { ...JSONH, 'X-Upload-Content-Type': mime || 'application/octet-stream', 'X-Upload-Content-Length': String(total) },
+    body: JSON.stringify({ name, parents: [parentId] })
+  });
+  if (!init.ok) throw new Error('Drive init ' + init.status + ': ' + (await init.text()).slice(0, 200));
+  const session = init.headers.get('Location');
+  if (!session) throw new Error('Drive не вернул адрес загрузки');
+  if (total === 0) throw new Error('пустой файл');
+  const CH = 8 * 1024 * 1024; let pos = 0, fails = 0;
+  while (pos < total) {
+    const end = Math.min(pos + CH, total);
+    let r;
+    try { r = await xhrPut(session, blob.slice(pos, end), { 'Content-Range': 'bytes ' + pos + '-' + (end - 1) + '/' + total }); }
+    catch (e) { r = { status: 0 }; }
+    if (r.status === 200 || r.status === 201) return JSON.parse(r.text);
+    if (r.status === 308) { fails = 0; const m = /bytes=0-(\d+)/.exec(r.range || ''); pos = m ? Number(m[1]) + 1 : pos; continue; }
+    if (++fails > 5) throw new Error('Drive upload ' + r.status);
+    await sleep(2000 * fails);
+    let st; try { st = await xhrPut(session, new Blob([]), { 'Content-Range': 'bytes */' + total }); } catch (e) { continue; }
+    if (st.status === 200 || st.status === 201) return JSON.parse(st.text);
+    if (st.status === 308) { const m = /bytes=0-(\d+)/.exec(st.range || ''); pos = m ? Number(m[1]) + 1 : 0; }
+  }
+  throw new Error('Drive: загрузка не завершена');
+}
+async function sharePerm(fileId, perm) {
+  return gjson(DRIVE + '/files/' + fileId + '/permissions?sendNotificationEmail=false', { method: 'POST', headers: JSONH, body: JSON.stringify(perm) });
+}
+
+// ===================== Google Таблицы =====================
+const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+const T = { sum: 'Сводка', cmp: 'Жалобы и ошибки', log: 'Лог сообщений', grp: 'Группы и файлы', cfg: 'Настройки' };
+const CMP_HEAD = ['Ключ', 'Месяц', 'Дата', 'Время', 'Группа', 'Категория', 'Тип', 'Отправитель', 'Текст', 'Файл / скриншот', 'Сообщение в Telegram', 'Контекст (на что отвечает)', 'Ответ поддержки', 'Статус', 'Передано (Slack / продукт)', 'Ссылка на задачу', 'Комментарий'];
+const LOG_HEAD = ['Ключ', 'Дата', 'Время', 'Группа', 'ID группы', 'ID отправителя', 'Отправитель', 'Роль', 'Тип', 'Текст', 'ID сообщения', 'Ответ на ID', 'Переслано от', 'Вложение', 'Файл', 'Сообщение в Telegram', 'Статус файла'];
+const GRP_HEAD = ['Дата выгрузки', 'Группа', 'ID группы', 'Период', 'Новых сообщений', 'Файлов загружено', 'Файлов пропущено/ошибок', 'Папка на Диске', 'Сырой JSON'];
+const STATUSES = ['Новая', 'В работе', 'Передано в продукт', 'Решено', 'Не воспроизводится'];
+const sheetRange = (tab, a) => encodeURIComponent("'" + tab + "'!" + a);
+const tx = v => (v === '' || v === null || v === undefined) ? '' : "'" + String(v).replace(/\r/g, '').slice(0, 30000);
+const qd = s => String(s).replace(/"/g, '""');
+const hl = (url, text) => url ? '=HYPERLINK("' + qd(url) + '","' + qd(String(text || 'открыть').slice(0, 80)) + '")' : '';
+async function sheetAppend(id, tab, values) {
+  let i = 0;
+  while (i < values.length) {
+    let size = 0, j = i;
+    while (j < values.length && j - i < 500 && size < 2000000) { size += JSON.stringify(values[j]).length; j++; }
+    await gjson(SHEETS + '/' + id + '/values/' + sheetRange(tab, 'A1') + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', headers: JSONH, body: JSON.stringify({ values: values.slice(i, j) }) });
+    i = j;
+  }
+}
+async function sheetPut(id, tab, a1, values) {
+  return gjson(SHEETS + '/' + id + '/values/' + sheetRange(tab, a1) + '?valueInputOption=USER_ENTERED', { method: 'PUT', headers: JSONH, body: JSON.stringify({ values }) });
+}
+const colN = n => { let t = ''; while (n > 0) { const m = (n - 1) % 26; t = String.fromCharCode(65 + m) + t; n = Math.floor((n - 1) / 26); } return t; };
+
+// ===================== категории жалоб =====================
+const L = '[\\p{L}\\d_]';
+const NL = s => '(?<![\\p{L}])' + s + '(?![\\p{L}])';
+const CATS = [
+  ['Отказ по лимиту (макс./старт) и скоринг', 'Жалоба / отказ', "(max|maks|maxs|макс|мах)" + L + "*\\s*(limit|лимит)" + L + "*.{0,25}(rad|отказ|рад)|(rad etil|отказан|отказано|отказ).{0,25}(max|maks|макс|мах)|(max|maks|макс|мах).{0,15}(rad etil|отказ)|perescor|перескор|рескор|start\\s?limit.{0,30}(rad|otkaz|отказ)|старт.{0,12}(отказ|рад)|rad etilgan|afsuski|skoring|скоринг|скорин|3 ойга туза|3 oyga"],
+  ['Клиент в ЧС / заблокирован системой', 'Жалоба / отказ', "qora\\s?ro'?yxat|кора\\s?ройхат|черн" + L + "* списк|" + NL('чс') + "|bloklan|блокланган|заблокир|блокир|60\\+"],
+  ['Клиент не найден в системе', 'Жалоба / отказ', "topilmad|топилмад|не найден|не нашли|нет в системе"],
+  ['Паспорт / ID-карта / OneID / селфи', 'Ошибка / проблема в приложении', "pasport|паспорт|oneid|one id|myid|id[\\s-]?kart|id[\\s-]?карт|selfi|селфи|ma'lumot.{0,10}yangila|малумот.{0,12}янгила|yangilan|пинфл|pinfl"],
+  ['Оформление / отмена / активация договора', 'Ошибка / проблема в приложении', "(shartnoma|шартнома|договор).{0,40}(xato|хато|ошибк|bekor|отмен|не получа|tasdiqla|подтвержд|faollash|активир)|(отмен|bekor|не получается оформить|рассрочк" + L + "* не получ)|oformit|оформл"],
+  ['Оплата / списание / привязка карты / возврат', 'Ошибка / проблема в приложении', "tolov" + L + "* (qil|bo'l)|to'lov|тулов|оплат" + L + "* не|пластик|plastik|bog'?lab|банкомат|yechib|ечиб|списан|шахсий хисоб|shaxsiy hisob|qaytar|кайтар|возврат|rekvizit|реквизит"],
+  ['Технический сбой / «хатолик» / недоступность', 'Ошибка / проблема в приложении', "uzilish|texnik nosoz|технич" + L + "* (сбо|сложн|проблем)|не работает|ishlamay|ишламай|интернет|техник бол|texnik bo'lim|вылет|завис|xatolik|хатолик|хатоли|ошибк|error|nosozlik|muammo|муаммо|проблем"],
+  ['Бонусы', 'Ошибка / проблема в приложении', "бонус|bonus"],
+  ['Доступ продавца / смена номера / добавить в группу', 'Доступ и настройка', "sotuvchi|сотувчи|продав|merchant|мерчант|raqam.{0,15}(almash|ozgar|o'zgar|xato)|ракам.{0,12}(узгар|орзагар|алмаш)|номер.{0,15}(сменить|изменить|обнов)|группа|gruppa|группу|guruh"],
+  ['Запрос: наличие/размер лимита', 'Запрос', "limit\\s?bormi|limit.{0,12}(mavjud|bormi)|лимит" + L + "*.{0,10}(мавжуд|бор)|текущий limit|начальный limit|start limit|какой лимит|limit\\s?qancha|limit tekshir|лимит олсак|limit olsak|лимит бор"],
+  ['Запрос: статус договора', 'Запрос', "shartnoma" + L + "*\\s?faol|шартнома" + L + "*\\s?фаол|договор.{0,15}актив|shartnoma\\s?\\d|^\\s*(shartnoma|договор)(?![\\p{L}])"],
+  ['Запрос: задолженность клиента', 'Запрос', "qarzdor|карздор|задолж|долг|oxirgi tulov|последн" + L + "* оплат"],
+  ['Запрос: сумма/партнёр по договору', 'Запрос', "summa|сумм|кайси фирма|какая фирма|qaysi (firma|hamkor)|на сколько сделан"]
+].map(([name, type, re]) => ({ name, type, re: new RegExp(re, 'iu') }));
+const CAT_ATT = 'Вложение без текста (скриншот)';
+function classify(text, hasMedia) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (t && t.length <= 1500) for (const c of CATS) if (c.re.test(t)) return { cat: c.name, type: c.type };
+  if (!t && hasMedia) return { cat: CAT_ATT, type: 'Вложение' };
+  return null;
+}
+const MONTHS = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
+const monthLabel = ds => MONTHS[Number(ds.slice(5, 7)) - 1] + ' ' + ds.slice(0, 4);
+
+// ===================== подготовка архива =====================
+const sheetIdFromUrl = s => { const m = /\/d\/([a-zA-Z0-9_-]{20,})/.exec(s) || /^([a-zA-Z0-9_-]{30,})$/.exec(s.trim()); return m ? m[1] : ''; };
+function showLinks(ctx) {
+  const box = $('#links'); box.hidden = false;
+  box.innerHTML = '<div class="linkrow">📊 <a target="_blank" rel="noopener" href="' + ctx.sheetUrl + '">Google Таблица</a> &nbsp; 📁 <a target="_blank" rel="noopener" href="' + ctx.rootUrl + '">Папка на Диске</a></div><div class="mini">Ссылки сохранены в этом браузере; для другого компьютера вставьте ссылку на таблицу в поле выше.</div>';
+}
+async function applySharing(ctx) {
+  const emails = $('#shareEmails').value.split(/[,;\s]+/).filter(x => x.includes('@'));
+  for (const e of emails) {
+    try {
+      await sharePerm(ctx.sheetId, { type: 'user', role: 'writer', emailAddress: e });
+      await sharePerm(ctx.rootId, { type: 'user', role: 'reader', emailAddress: e });
+      log('Доступ выдан: ' + e);
+    } catch (err) { log('Не удалось выдать доступ ' + e + ': ' + (err.message || err)); }
+  }
+  if ($('#shareLink').checked) {
+    try { await sharePerm(ctx.sheetId, { type: 'anyone', role: 'reader' }); await sharePerm(ctx.rootId, { type: 'anyone', role: 'reader' }); log('Открыт доступ по ссылке (только чтение).'); }
+    catch (err) { log('Не удалось открыть доступ по ссылке: ' + (err.message || err)); }
+  }
+}
+async function formatSheets(id, ids) {
+  const hdr = (sid) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { backgroundColor: { red: .19, green: .33, blue: .59 }, textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } }, verticalAlignment: 'MIDDLE', wrapStrategy: 'WRAP' } }, fields: 'userEnteredFormat(backgroundColor,textFormat,verticalAlignment,wrapStrategy)' } });
+  const width = (sid, col, px) => ({ updateDimensionProperties: { range: { sheetId: sid, dimension: 'COLUMNS', startIndex: col, endIndex: col + 1 }, properties: { pixelSize: px }, fields: 'pixelSize' } });
+  const wrap = (sid, col, strategy) => ({ repeatCell: { range: { sheetId: sid, startRowIndex: 1, startColumnIndex: col, endColumnIndex: col + 1 }, cell: { userEnteredFormat: { wrapStrategy: strategy, verticalAlignment: 'TOP' } }, fields: 'userEnteredFormat(wrapStrategy,verticalAlignment)' } });
+  const reqs = [];
+  for (const k of ['cmp', 'log', 'grp']) { reqs.push(hdr(ids[k])); reqs.push({ setBasicFilter: { filter: { range: { sheetId: ids[k], startRowIndex: 0 } } } }); }
+  [[0, 40], [1, 70], [2, 85], [3, 70], [4, 160], [5, 230], [6, 150], [7, 140], [8, 420], [9, 150], [10, 150], [11, 300], [12, 300], [13, 130], [14, 150], [15, 150], [16, 250]].forEach(([c, p]) => reqs.push(width(ids.cmp, c, p)));
+  reqs.push(wrap(ids.cmp, 8, 'WRAP'), wrap(ids.cmp, 11, 'WRAP'), wrap(ids.cmp, 12, 'WRAP'));
+  reqs.push({ setDataValidation: { range: { sheetId: ids.cmp, startRowIndex: 1, startColumnIndex: 13, endColumnIndex: 14 }, rule: { condition: { type: 'ONE_OF_LIST', values: STATUSES.map(s => ({ userEnteredValue: s })) }, showCustomUi: true, strict: false } } });
+  [[0, 40], [1, 85], [2, 70], [3, 160], [4, 120], [5, 110], [6, 140], [7, 90], [8, 90], [9, 420], [10, 90], [11, 90], [12, 140], [13, 110], [14, 200], [15, 150], [16, 150]].forEach(([c, p]) => reqs.push(width(ids.log, c, p)));
+  reqs.push(wrap(ids.log, 9, 'CLIP'));
+  [[0, 110], [1, 220], [2, 130], [3, 170], [4, 110], [5, 120], [6, 140], [7, 170], [8, 170]].forEach(([c, p]) => reqs.push(width(ids.grp, c, p)));
+  reqs.push(width(ids.sum, 0, 330), width(ids.sum, 1, 190), { updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 2, endIndex: 6 }, properties: { pixelSize: 95 }, fields: 'pixelSize' } }, width(ids.sum, 6, 150));
+  reqs.push({ updateDimensionProperties: { range: { sheetId: ids.sum, dimension: 'COLUMNS', startIndex: 7, endIndex: 30 }, properties: { pixelSize: 80 }, fields: 'pixelSize' } });
+  await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: reqs }) });
+}
+async function prepareArchive() {
+  const arch = $('#archName').value.trim() || 'Uzum Nasiya — жалобы из Telegram';
+  let sheetId = sheetIdFromUrl($('#sheetUrl').value.trim()) || sheetIdFromUrl(lsGet('g_sheet_url'));
+  const ctx = { keys: new Set(), ids: {} };
+  if (sheetId) {
+    log('Продолжаю в существующей таблице…');
+    const meta = await gjson(SHEETS + '/' + sheetId + '?fields=sheets.properties(sheetId,title),spreadsheetUrl');
+    for (const [k, name] of Object.entries(T)) { const s = (meta.sheets || []).find(x => x.properties.title === name); if (!s) throw new Error('В таблице нет листа «' + name + '». Это не архив этого инструмента?'); ctx.ids[k] = s.properties.sheetId; }
+    ctx.sheetId = sheetId; ctx.sheetUrl = meta.spreadsheetUrl || ('https://docs.google.com/spreadsheets/d/' + sheetId + '/edit');
+    const cfg = await gjson(SHEETS + '/' + sheetId + '/values/' + sheetRange(T.cfg, 'A1:B20'));
+    const kv = {}; for (const r of (cfg.values || [])) kv[r[0]] = r[1];
+    ctx.rootId = kv.rootFolderId;
+    if (!ctx.rootId) { const f = await ensureFolder(arch, null); ctx.rootId = f.id; ctx.rootUrl = f.webViewLink; await sheetPut(sheetId, T.cfg, 'A1:B3', [['rootFolderId', ctx.rootId], ['rootFolderUrl', ctx.rootUrl], ['created', new Date().toISOString()]]); }
+    else ctx.rootUrl = kv.rootFolderUrl || ('https://drive.google.com/drive/folders/' + ctx.rootId);
+    ctx.monthFrom = kv.monthFrom || ''; ctx.monthTo = kv.monthTo || '';
+    const k = await gjson(SHEETS + '/' + sheetId + '/values/' + sheetRange(T.log, 'A2:A') + '?majorDimension=COLUMNS');
+    for (const key of ((k.values && k.values[0]) || [])) ctx.keys.add(key);
+    log('В таблице уже есть сообщений: ' + ctx.keys.size + ' (они будут пропущены).');
+  } else {
+    log('Создаю таблицу и папку на Диске…');
+    const body = { properties: { title: arch, locale: 'en_US', timeZone: 'Asia/Tashkent' }, sheets: Object.values(T).map((name, i) => ({ properties: { title: name, index: i, gridProperties: { frozenRowCount: name === T.sum || name === T.cfg ? 0 : 1 } } })) };
+    const r = await gjson(SHEETS, { method: 'POST', headers: JSONH, body: JSON.stringify(body) });
+    ctx.sheetId = r.spreadsheetId; ctx.sheetUrl = r.spreadsheetUrl;
+    for (const [k, name] of Object.entries(T)) ctx.ids[k] = r.sheets.find(x => x.properties.title === name).properties.sheetId;
+    const f = await ensureFolder(arch, null); ctx.rootId = f.id; ctx.rootUrl = f.webViewLink;
+    await sheetPut(ctx.sheetId, T.cmp, 'A1', [CMP_HEAD]); await sheetPut(ctx.sheetId, T.log, 'A1', [LOG_HEAD]); await sheetPut(ctx.sheetId, T.grp, 'A1', [GRP_HEAD]);
+    await sheetPut(ctx.sheetId, T.cfg, 'A1:B3', [['rootFolderId', ctx.rootId], ['rootFolderUrl', ctx.rootUrl], ['created', new Date().toISOString()]]);
+    await formatSheets(ctx.sheetId, ctx.ids);
+    await applySharing(ctx);
+    log('Создано: ' + ctx.sheetUrl);
+  }
+  lsSet('g_sheet_url', ctx.sheetUrl); $('#sheetUrl').value = ctx.sheetUrl;
+  showLinks(ctx);
+  return ctx;
+}
+
+// ===================== выгрузка =====================
+const safeName = s => String(s || '').replace(/[\\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 80) || '_';
+const idStr2 = v => (v === undefined || v === null) ? '' : String(v);
+const SKIP_KEYS = new Set(['client', 'originalArgs', 'CONSTRUCTOR_ID', 'SUBCLASS_OF_ID', 'classType', 'subclassOfId']);
+function ser(v, depth, seen) {
+  if (v === null || v === undefined) return v;
+  const t = typeof v;
+  if (t === 'bigint') return v.toString();
+  if (t === 'function' || t === 'symbol') return undefined;
+  if (t !== 'object') return v;
+  if (v instanceof Date) return v.toISOString();
+  if (v instanceof Uint8Array) return '[bytes:' + v.length + ']';
+  if (typeof v.toJSNumber === 'function') return v.toString();
+  if (depth > 7 || seen.has(v)) return undefined;
+  seen.add(v);
+  let out;
+  if (Array.isArray(v)) out = v.map(x => ser(x, depth + 1, seen));
+  else { out = {}; if (v.className) out._ = v.className; for (const k of Object.keys(v)) { if (k[0] === '_' || SKIP_KEYS.has(k)) continue; const x = ser(v[k], depth + 1, seen); if (x !== undefined) out[k] = x; } }
+  seen.delete(v);
+  return out;
+}
+const rawJson = m => { try { return JSON.stringify(ser(m, 0, new Set())); } catch (e) { return JSON.stringify({ id: m.id, error: 'serialize: ' + (e.message || e) }); } };
+function mediaKind(m) {
+  if (!m.media) return '';
+  try {
+    if (m.sticker) return 'Стикер'; if (m.gif) return 'GIF'; if (m.videoNote) return 'Кружок'; if (m.voice) return 'Голосовое';
+    if (m.audio) return 'Аудио'; if (m.video) return 'Видео'; if (m.photo) return 'Фото'; if (m.document) return 'Документ';
+    if (m.poll) return 'Опрос'; if (m.contact) return 'Контакт'; if (m.geo || m.venue) return 'Геолокация'; if (m.webPreview) return 'Веб-превью';
+  } catch (e) {}
+  return m.media.className || 'Другое';
+}
+const EXT_BY_KIND = { 'Фото': '.jpg', 'Видео': '.mp4', 'Кружок': '.mp4', 'GIF': '.mp4', 'Голосовое': '.ogg', 'Аудио': '.mp3', 'Стикер': '.webp' };
+const MIME_BY_KIND = { 'Фото': 'image/jpeg', 'Видео': 'video/mp4', 'Кружок': 'video/mp4', 'GIF': 'video/mp4', 'Голосовое': 'audio/ogg', 'Аудио': 'audio/mpeg', 'Стикер': 'image/webp' };
+function tgLink(g, mid) {
+  const e = g.entity; if (!e || e.className !== 'Channel') return '';
+  if (e.username) return 'https://t.me/' + e.username + '/' + mid;
+  return 'https://t.me/c/' + idStr2(e.id) + '/' + mid;
+}
+async function tgToBlob(m, mime) {
+  const chunks = []; let bytes = 0;
+  const sink = { write: async c => { if (stopFlag) throw new Error('stopped'); const u = new Uint8Array(c.length); u.set(c); chunks.push(u); bytes += c.length; }, close() {} };
+  await CTX.client.downloadMedia(m, { outputFile: sink });
+  return { blob: new Blob(chunks, { type: mime || 'application/octet-stream' }), bytes };
+}
+async function handleMedia(m, g, kind, day, folderId, existing) {
+  if (!(m.photo || m.document)) return { status: '' };
+  if (!CTX.DL) return { status: 'не загружалось (выключено)' };
+  if (g.entity && g.entity.noforwards) return { status: 'пропущено: защищённый чат' };
+  if (CTX.skipStickers && (kind === 'Стикер' || kind === 'GIF')) return { status: 'пропущено: стикер/GIF' };
+  let fi = { name: '', mime: '', size: 0, ext: '' };
+  try { const f = m.file; if (f) fi = { name: f.name || '', mime: f.mimeType || '', size: Number(String(f.size || 0)) || 0, ext: f.ext || '' }; } catch (e) {}
+  if (fi.size && fi.size > CTX.maxBytes) return { status: 'пропущено: ' + fmtBytes(fi.size) + ' > лимита' };
+  let base = safeName(fi.name || '');
+  const ext = (fi.ext && !fi.ext.startsWith('.') ? '.' + fi.ext : fi.ext) || EXT_BY_KIND[kind] || '';
+  if (base === '_' || !base) base = kind.toLowerCase() + ext; else if (!/\.[A-Za-z0-9]{1,6}$/.test(base) && ext) base += ext;
+  const fname = (day.replace(/-/g, '') + '_' + m.id + '_' + base).slice(0, 180);
+  if (existing.has(fname)) { const f = existing.get(fname); return { status: 'уже на Диске', url: f.webViewLink, name: fname }; }
+  if (quotaLeft < fi.size + 300 * 1048576) {
+    try { await refreshQuota(); } catch (e) {}
+    if (quotaLeft < fi.size + 300 * 1048576) { if (!CTX.quotaWarned) { CTX.quotaWarned = true; log('⚠ На Диске заканчивается место — остальные файлы пропускаются. Освободите место или смените аккаунт и запустите снова.'); } return { status: 'пропущено: нет места на Диске' }; }
+  }
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const { blob, bytes } = await tgToBlob(m, fi.mime || MIME_BY_KIND[kind]);
+      if (!bytes) return { status: 'пусто (нет данных)' };
+      const f = await uploadBlob(fname, blob, folderId, fi.mime || MIME_BY_KIND[kind]);
+      existing.set(fname, f); quotaLeft -= bytes; CTX.stat.bytes += bytes;
+      return { status: 'загружен', url: f.webViewLink, name: fname };
+    } catch (e) { lastErr = e; if (stopFlag) return { status: 'прервано' }; await sleep(1500 * attempt); }
+  }
+  return { status: 'ОШИБКА: ' + ((lastErr && lastErr.message) || lastErr) };
+}
+
+let CTX = null;
+$('#stop').onclick = () => { stopFlag = true; };
+const CONCURRENCY = 2;
+const clean = t => String(t || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, 30000);
+
+$('#run').onclick = async () => {
+  if (!gTok) { alert('Сначала войдите в Google (шаг 1)'); return; }
+  const dFrom = $('#dFrom').value, dTo = $('#dTo').value;
+  if (!dFrom || !dTo) { alert('Укажите период'); return; }
+  const fromTs = Date.parse(dFrom + 'T00:00:00Z') / 1000 - TZ_, toTs = Date.parse(dTo + 'T23:59:59Z') / 1000 - TZ_;
+  if (fromTs > toTs) { alert('Начало периода позже конца'); return; }
+  const selected = groups.filter(g => g.on);
+  if (!selected.length) { alert('Выберите хотя бы одну группу'); return; }
+  saveSettings();
+  const skipService = $('#skipService').checked, inclReq = $('#inclReq').checked;
+  const sup = $('#supportNames').value.split(/[,;\n]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+  const supSet = new Set(sup);
+  stopFlag = false; $('#run').disabled = true; $('#stop').hidden = false; resetProgress();
+  setProgress(0, 'Подготовка', 'Создаю/открываю таблицу…');
+  let ctx;
+  try { ctx = await prepareArchive(); } catch (e) { log('Ошибка подготовки: ' + (e.message || e)); $('#status').textContent = 'Ошибка подготовки: ' + (e.message || e); $('#run').disabled = false; $('#stop').hidden = true; return; }
+  CTX = { client, ...ctx, DL: $('#dlMedia').checked, RAW: $('#saveRaw').checked, skipStickers: $('#skipStickers').checked, maxBytes: Math.max(1, parseFloat($('#maxMb').value) || 100) * 1048576, stat: { ok: 0, have: 0, skip: 0, fail: 0, bytes: 0, msgs: 0, cmp: 0 }, quotaWarned: false };
+  const M = selected.length; let doneGroups = 0, idx = 0, minDay = '', maxDay = '';
+  const senderCache = new Map();
+  const runStamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+
+  const fetchGroup = async (g, gi) => {
+    const rows = []; const raw = []; let n = 0, skippedKnown = 0, upl = 0, bad = 0, fail = 0;
+    let folder = null, existing = new Map();
+    try {
+      if (CTX.DL || CTX.RAW) { folder = await ensureFolder(safeName(g.title) + ' [' + String(g.id).replace('-', '') + ']', CTX.rootId); if (CTX.DL) existing = await listFolder(folder.id); }
+      for await (const m of client.iterMessages(g.entity, { offsetDate: toTs + 1, limit: 1e7 })) {
+        if (stopFlag) break;
+        if (!m.date) continue; if (m.date < fromTs) break; if (m.date > toTs) continue;
+        if (skipService && m.action) continue;
+        const key = g.id + ':' + m.id;
+        if (CTX.keys.has(key)) { skippedKnown++; continue; }
+        let senderId = 'Unknown'; if (m.senderId) senderId = String(m.senderId); else if (m.sender && m.sender.id) senderId = String(m.sender.id);
+        let name = senderCache.get(senderId);
+        if (!name) { name = 'Неизвестно'; const s = m.sender; if (s) { if (s.firstName) name = s.firstName + (s.lastName ? ' ' + s.lastName : ''); else if (s.title) name = s.title; } if (name !== 'Неизвестно') senderCache.set(senderId, name); }
+        const isSup = sup.length ? (supSet.has(senderId) || supSet.has(name.toLowerCase()) || (name.split(' ')[0] && supSet.has(name.split(' ')[0].toLowerCase()) && false)) : false;
+        const t = new Date((m.date + TZ_) * 1000).toISOString(); const day = t.slice(0, 10), time = t.slice(11, 19);
+        if (!minDay || day < minDay) minDay = day; if (!maxDay || day > maxDay) maxDay = day;
+        const kind = mediaKind(m);
+        let text = ''; try { text = m.text; } catch (e) { text = m.message; } text = clean(text || m.message || (m.action ? '[служебное: ' + (m.action.className || 'action') + ']' : ''));
+        let fileRes = { status: '' };
+        if (m.photo || m.document) {
+          try { fileRes = await handleMedia(m, g, kind, day, folder && folder.id, existing); } catch (e) { fileRes = { status: 'ОШИБКА: ' + (e.message || e) }; }
+          if (fileRes.status === 'загружен') { upl++; CTX.stat.ok++; } else if (fileRes.status === 'уже на Диске') { CTX.stat.have++; } else if (fileRes.status.startsWith('ОШИБКА')) { fail++; CTX.stat.fail++; log('  ⚠ файл ' + g.title + ' #' + m.id + ': ' + fileRes.status); } else if (fileRes.status) { bad++; CTX.stat.skip++; }
+        }
+        let fwd = ''; try { const f = m.fwdFrom; if (f) fwd = f.fromName || (f.fromId ? idStr2(f.fromId.userId ?? f.fromId.channelId ?? f.fromId.chatId) : '') || 'скрыто'; } catch (e) {}
+        rows.push({ key, id: m.id, ts: m.date, day, time, gTitle: g.title, gId: g.id, senderId, name, role: sup.length ? (isSup ? 'Поддержка' : 'Менеджер/партнёр') : '', type: m.photo ? 'Фото' : m.document ? 'Документ' : m.message ? 'Текст' : 'Другое', text, reply: (m.replyTo && m.replyTo.replyToMsgId) || '', fwd, kind, file: fileRes, link: tgLink(g, m.id), isSup, hasMedia: !!(m.photo || m.document) });
+        if (CTX.RAW) raw.push(rawJson(m));
+        n++; CTX.stat.msgs++;
+        if (n % 50 === 0) { setProgress(doneGroups / M * 100, 'Сбор сообщений', 'Групп: ' + doneGroups + ' из ' + M + ' · сообщений: ' + CTX.stat.msgs + (CTX.DL ? ' · файлов на Диске: ' + (CTX.stat.ok + CTX.stat.have) + ' (' + fmtBytes(CTX.stat.bytes) + ')' : '')); $('#status').textContent = g.title + ': ' + n + ' сообщений…'; }
+      }
+    } catch (e) { log('  ошибка в группе "' + g.title + '": ' + (e.message || e)); }
+    // ---- запись результатов группы
+    try {
+      rows.sort((a, b) => a.ts - b.ts);
+      const byId = new Map(rows.map(r => [r.id, r])); const firstReply = new Map();
+      for (const r of rows) { if (r.reply && byId.has(r.reply)) { const cur = firstReply.get(r.reply); if (!cur || (r.isSup && !cur.isSup)) firstReply.set(r.reply, r); } }
+      const logVals = rows.map(r => [tx(r.key), tx(r.day), tx(r.time), tx(r.gTitle), tx(r.gId), tx(r.senderId), tx(r.name), r.role, r.type, tx(r.text), tx(r.id), tx(r.reply), tx(r.fwd), r.kind, r.file.url ? hl(r.file.url, r.file.name) : '', r.link ? hl(r.link, 'открыть') : '', r.file.status]);
+      const cmpVals = [];
+      for (const r of rows) {
+        if (sup.length && r.isSup) continue;
+        const c = classify(r.text, r.hasMedia); if (!c) continue;
+        if (c.type === 'Запрос' && !inclReq) continue;
+        const par = r.reply ? byId.get(r.reply) : null, rep = firstReply.get(r.id);
+        cmpVals.push([tx(r.key), tx(monthLabel(r.day)), tx(r.day), tx(r.time), tx(r.gTitle), c.cat, c.type, tx(r.name), tx(r.text), r.file.url ? hl(r.file.url, r.file.name || 'файл') : '', r.link ? hl(r.link, 'открыть') : '', par ? tx(par.name + ': ' + par.text.slice(0, 400)) : '', rep ? tx(rep.name + ': ' + rep.text.slice(0, 400)) : '', 'Новая', '', '', '']);
+      }
+      let rawUrl = '';
+      if (CTX.RAW && raw.length && folder) { const f = await uploadBlob('raw_' + runStamp + '.jsonl', new Blob([raw.join('\n') + '\n'], { type: 'application/x-ndjson' }), folder.id, 'application/x-ndjson'); rawUrl = f.webViewLink; }
+      if (logVals.length) await sheetAppend(CTX.sheetId, T.log, logVals);
+      if (cmpVals.length) await sheetAppend(CTX.sheetId, T.cmp, cmpVals);
+      CTX.stat.cmp += cmpVals.length;
+      if (rows.length || skippedKnown) await sheetAppend(CTX.sheetId, T.grp, [[tx(new Date().toISOString().slice(0, 16).replace('T', ' ')), tx(g.title), tx(g.id), tx(dFrom + ' — ' + dTo), rows.length, upl, bad + fail, folder ? hl(folder.webViewLink, 'папка') : '', rawUrl ? hl(rawUrl, 'raw.jsonl') : '']]);
+      for (const r of rows) CTX.keys.add(r.key);
+      log('[' + (gi + 1) + '/' + M + '] "' + g.title + '" — новых сообщений ' + rows.length + (skippedKnown ? ' (уже были: ' + skippedKnown + ')' : '') + ', жалоб/запросов ' + cmpVals.length + ', файлов загружено ' + upl + (bad + fail ? ', пропущено/ошибок ' + (bad + fail) : ''));
+    } catch (e) { log('  ОШИБКА записи в Google по группе "' + g.title + '": ' + (e.message || e)); }
+    doneGroups++;
+    setProgress(doneGroups / M * 100, 'Сбор сообщений', 'Групп: ' + doneGroups + ' из ' + M + ' · сообщений: ' + CTX.stat.msgs);
+  };
+  const worker = async () => { while (!stopFlag) { const i = idx++; if (i >= M) break; await fetchGroup(selected[i], i); } };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, M) }, worker));
+
+  $('#stop').hidden = true; $('#run').disabled = false;
+  try {
+    setProgress(96, 'Оформление таблицы', 'Сортировка и сводка…');
+    await finalizeSheets(dFrom, dTo, minDay, maxDay);
+    setProgress(100, 'Готово', 'Таблица обновлена');
+    $('#status').innerHTML = 'Готово: сообщений ' + CTX.stat.msgs + ', жалоб/запросов ' + CTX.stat.cmp + ', файлов загружено ' + CTX.stat.ok + ' (' + fmtBytes(CTX.stat.bytes) + '). <a target="_blank" rel="noopener" href="' + CTX.sheetUrl + '" style="color:var(--accent)">Открыть таблицу</a>';
+    log('Готово. Сообщений: ' + CTX.stat.msgs + ', жалоб/запросов: ' + CTX.stat.cmp + ', файлов: загружено ' + CTX.stat.ok + ', уже были ' + CTX.stat.have + ', пропущено ' + CTX.stat.skip + ', ошибок ' + CTX.stat.fail + '.');
+  } catch (e) { $('#status').textContent = 'Ошибка при оформлении таблицы: ' + (e.message || e); log('Ошибка при оформлении таблицы: ' + (e.stack || e)); }
+};
+
+async function finalizeSheets(dFrom, dTo, minDay, maxDay) {
+  const id = CTX.sheetId;
+  const sortReq = sid => ({ sortRange: { range: { sheetId: sid, startRowIndex: 1 }, sortSpecs: sid === CTX.ids.cmp ? [{ dimensionIndex: 2, sortOrder: 'ASCENDING' }, { dimensionIndex: 3, sortOrder: 'ASCENDING' }] : [{ dimensionIndex: 1, sortOrder: 'ASCENDING' }, { dimensionIndex: 2, sortOrder: 'ASCENDING' }] } });
+  await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: [sortReq(CTX.ids.log), sortReq(CTX.ids.cmp)] }) });
+  // диапазон месяцев сводки: от самого раннего к самому позднему
+  let from = minDay || dFrom, to = maxDay || dTo;
+  if (CTX.monthFrom && CTX.monthFrom < from) from = CTX.monthFrom; if (CTX.monthTo && CTX.monthTo > to) to = CTX.monthTo;
+  const months = []; let y = Number(from.slice(0, 4)), mo = Number(from.slice(5, 7)); const ey = Number(to.slice(0, 4)), em = Number(to.slice(5, 7));
+  while (y < ey || (y === ey && mo <= em)) { months.push(monthLabel(y + '-' + String(mo).padStart(2, '0') + '-01')); if (++mo > 12) { mo = 1; y++; } if (months.length > 48) break; }
+  const C = "'" + T.cmp + "'!";
+  const first = 5, last = first + CATS.length; // CATS + «вложение» строка
+  const rowsDef = [...CATS.map(c => [c.name, c.type]), [CAT_ATT, 'Вложение']];
+  const totalRow = first + rowsDef.length;
+  const vals = [];
+  vals.push(['Сводка по жалобам и обращениям из Telegram-групп']);
+  vals.push(['Считается автоматически по листу «Жалобы и ошибки». Категории присвоены по ключевым словам — это оценка; уточняйте вручную в колонке «Категория» листа.']);
+  vals.push([]);
+  const head = ['Категория', 'Тип', 'Всего', 'Не решено', 'Доля', 'Место', 'Частота', ...months];
+  vals.push(head);
+  rowsDef.forEach(([name, type], i) => {
+    const r = first + i;
+    const row = [name, type, '=COUNTIF(' + C + '$F:$F,$A' + r + ')', '=COUNTIFS(' + C + '$F:$F,$A' + r + ',' + C + '$N:$N,"<>Решено")', '=IFERROR(C' + r + '/C$' + totalRow + ',0)', '=RANK(C' + r + ',C$' + first + ':C$' + (totalRow - 1) + ')', '=SPARKLINE(C' + r + ',{"charttype","bar";"max",MAX(C$' + first + ':C$' + (totalRow - 1) + ')})'];
+    months.forEach((_, k) => row.push('=COUNTIFS(' + C + '$F:$F,$A' + r + ',' + C + '$B:$B,' + colN(8 + k) + '$4)'));
+    vals.push(row);
+  });
+  const tot = ['Итого', '', '=SUM(C' + first + ':C' + (totalRow - 1) + ')', '=SUM(D' + first + ':D' + (totalRow - 1) + ')', '=SUM(E' + first + ':E' + (totalRow - 1) + ')', '', ''];
+  months.forEach((_, k) => tot.push('=SUM(' + colN(8 + k) + first + ':' + colN(8 + k) + (totalRow - 1) + ')'));
+  vals.push(tot);
+  // заголовки месяцев — текст (без апострофа в формуле COUNTIFS они должны совпадать с ячейками листа жалоб, где тоже текст)
+  await sheetPut(id, T.sum, 'A1', vals.map((r, i) => i === 3 ? r.map((c, k) => k >= 7 ? "'" + c : c) : r));
+  await sheetPut(id, T.cfg, 'A4:B5', [['monthFrom', from.slice(0, 10)], ['monthTo', to.slice(0, 10)]]);
+  await gjson(SHEETS + '/' + id + ':batchUpdate', { method: 'POST', headers: JSONH, body: JSON.stringify({ requests: [
+    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 3, endRowIndex: 4 }, cell: { userEnteredFormat: { backgroundColor: { red: .19, green: .33, blue: .59 }, textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } },
+    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: totalRow - 1, endRowIndex: totalRow }, cell: { userEnteredFormat: { backgroundColor: { red: .85, green: .88, blue: .95 }, textFormat: { bold: true } } }, fields: 'userEnteredFormat(backgroundColor,textFormat)' } },
+    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true, fontSize: 14 } } }, fields: 'userEnteredFormat.textFormat' } },
+    { repeatCell: { range: { sheetId: CTX.ids.sum, startRowIndex: 4, endRowIndex: totalRow, startColumnIndex: 4, endColumnIndex: 5 }, cell: { userEnteredFormat: { numberFormat: { type: 'PERCENT', pattern: '0.0%' } } }, fields: 'userEnteredFormat.numberFormat' } }
+  ] }) });
+}
+
+// автоподключение к Telegram по сохранённой сессии
+if (lsGet('tg_session') && lsGet('tg_api_id') && lsGet('tg_api_hash')) doConnect(true);
+
+</script>
+</body>
+</html>

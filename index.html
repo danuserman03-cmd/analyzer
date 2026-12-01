@@ -765,7 +765,8 @@ function tgLink(g, mid) {
 async function tgToBlob(m, mime) {
   const chunks = []; let bytes = 0;
   const sink = { write: async c => { if (stopFlag) throw new Error('stopped'); const u = new Uint8Array(c.length); u.set(c); chunks.push(u); bytes += c.length; }, close() {} };
-  await CTX.client.downloadMedia(m, { outputFile: sink });
+  try { await CTX.client.downloadMedia(m, { outputFile: sink }); }
+  catch (e) { if (!(bytes > 0 && /instanceof/.test(String(e && e.message)))) throw e; } // баг старой сборки GramJS: падает уже после загрузки всех данных
   return { blob: new Blob(chunks, { type: mime || 'application/octet-stream' }), bytes };
 }
 async function handleMedia(m, g, kind, day, folderId, existing) {
@@ -819,7 +820,7 @@ $('#run').onclick = async () => {
   setProgress(0, 'Подготовка', 'Создаю/открываю таблицу…');
   let ctx;
   try { ctx = await prepareArchive(); } catch (e) { log('Ошибка подготовки: ' + (e.message || e)); $('#status').textContent = 'Ошибка подготовки: ' + (e.message || e); $('#run').disabled = false; $('#stop').hidden = true; return; }
-  CTX = { client, ...ctx, DL: $('#dlMedia').checked, RAW: $('#saveRaw').checked, skipStickers: $('#skipStickers').checked, maxBytes: Math.max(1, parseFloat($('#maxMb').value) || 100) * 1048576, stat: { ok: 0, have: 0, skip: 0, fail: 0, bytes: 0, msgs: 0, cmp: 0 }, quotaWarned: false };
+  CTX = { client, ...ctx, DL: $('#dlMedia').checked, RAW: $('#saveRaw').checked, skipStickers: $('#skipStickers').checked, maxBytes: Math.max(1, parseFloat($('#maxMb').value) || 100) * 1048576, stat: { ok: 0, have: 0, skip: 0, fail: 0, bytes: 0, msgs: 0, cmp: 0, reasons: {} }, quotaWarned: false };
   const M = selected.length; let doneGroups = 0, idx = 0, minDay = '', maxDay = '';
   const senderCache = new Map();
   const runStamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
@@ -846,7 +847,7 @@ $('#run').onclick = async () => {
         let fileRes = { status: '' };
         if (m.photo || m.document) {
           try { fileRes = await handleMedia(m, g, kind, day, folder && folder.id, existing); } catch (e) { fileRes = { status: 'ОШИБКА: ' + (e.message || e) }; }
-          if (fileRes.status === 'загружен') { upl++; CTX.stat.ok++; } else if (fileRes.status === 'уже на Диске') { CTX.stat.have++; } else if (fileRes.status.startsWith('ОШИБКА')) { fail++; CTX.stat.fail++; log('  ⚠ файл ' + g.title + ' #' + m.id + ': ' + fileRes.status); } else if (fileRes.status) { bad++; CTX.stat.skip++; }
+          if (fileRes.status === 'загружен') { upl++; CTX.stat.ok++; } else if (fileRes.status === 'уже на Диске') { CTX.stat.have++; } else if (fileRes.status.startsWith('ОШИБКА')) { fail++; CTX.stat.fail++; log('  ⚠ файл ' + g.title + ' #' + m.id + ': ' + fileRes.status); } else if (fileRes.status) { bad++; CTX.stat.skip++; const rs = fileRes.status.replace(/\d+ [МГ]Б/g, 'N'); CTX.stat.reasons[rs] = (CTX.stat.reasons[rs] || 0) + 1; }
         }
         let fwd = ''; try { const f = m.fwdFrom; if (f) fwd = f.fromName || (f.fromId ? idStr2(f.fromId.userId ?? f.fromId.channelId ?? f.fromId.chatId) : '') || 'скрыто'; } catch (e) {}
         rows.push({ key, id: m.id, ts: m.date, day, time, gTitle: g.title, gId: g.id, senderId, name, role: sup.length ? (isSup ? 'Поддержка' : 'Менеджер/партнёр') : '', type: m.photo ? 'Фото' : m.document ? 'Документ' : m.message ? 'Текст' : 'Другое', text, reply: (m.replyTo && m.replyTo.replyToMsgId) || '', fwd, kind, file: fileRes, link: tgLink(g, m.id), isSup, hasMedia: !!(m.photo || m.document) });
@@ -890,7 +891,7 @@ $('#run').onclick = async () => {
     await finalizeSheets(dFrom, dTo, minDay, maxDay);
     setProgress(100, 'Готово', 'Таблица обновлена');
     $('#status').innerHTML = 'Готово: сообщений ' + CTX.stat.msgs + ', жалоб/запросов ' + CTX.stat.cmp + ', файлов загружено ' + CTX.stat.ok + ' (' + fmtBytes(CTX.stat.bytes) + '). <a target="_blank" rel="noopener" href="' + CTX.sheetUrl + '" style="color:var(--accent)">Открыть таблицу</a>';
-    log('Готово. Сообщений: ' + CTX.stat.msgs + ', жалоб/запросов: ' + CTX.stat.cmp + ', файлов: загружено ' + CTX.stat.ok + ', уже были ' + CTX.stat.have + ', пропущено ' + CTX.stat.skip + ', ошибок ' + CTX.stat.fail + '.');
+    log('Готово. Сообщений: ' + CTX.stat.msgs + ', жалоб/запросов: ' + CTX.stat.cmp + ', файлов: загружено ' + CTX.stat.ok + ', уже были ' + CTX.stat.have + ', пропущено ' + CTX.stat.skip + ', ошибок ' + CTX.stat.fail + '.' + (Object.keys(CTX.stat.reasons).length ? ' Причины пропусков: ' + Object.entries(CTX.stat.reasons).map(([k, v]) => k + ' ×' + v).join('; ') + '.' : ''));
   } catch (e) { $('#status').textContent = 'Ошибка при оформлении таблицы: ' + (e.message || e); log('Ошибка при оформлении таблицы: ' + (e.stack || e)); }
 };
 
